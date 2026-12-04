@@ -55,6 +55,14 @@ func TestValidateExtensionRedirect(t *testing.T) {
 		wantErr bool
 	}{
 		{"allowlisted id", "https://abcdefghijklmnop.chromiumapp.org/", allow, false},
+		{"firefox allowlisted label", "https://abcdefghijklmnop.extensions.allizom.org/", allow, false},
+		{"firefox label with path", "https://abcdefghijklmnop.extensions.allizom.org/cb", allow, false},
+		{"firefox unknown label", "https://zzzzzzzzzzzzzzzz.extensions.allizom.org/", allow, true},
+		{"firefox wrong scheme", "http://abcdefghijklmnop.extensions.allizom.org/", allow, true},
+		{"firefox sibling label only", "https://abcdefghijklmnop.extensions.allizom.org.evil.com/", allow, true},
+		{"firefox multi-label before suffix", "https://a.abcdefghijklmnop.extensions.allizom.org/", allow, true},
+		{"firefox port present", "https://abcdefghijklmnop.extensions.allizom.org:8080/", allow, true},
+		{"chrome label under firefox suffix", "https://abcdefghijklmnop.extensions.allizom.org.chromiumapp.org/", allow, true},
 		{"allowlisted id with path", "https://abcdefghijklmnop.chromiumapp.org/cb", allow, false},
 		{"second allowlisted id", "https://qrstuvwxyzabcdef.chromiumapp.org/", allow, false},
 		{"unknown id", "https://zzzzzzzzzzzzzzzz.chromiumapp.org/", allow, true},
