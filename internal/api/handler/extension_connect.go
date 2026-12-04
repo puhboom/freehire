@@ -14,10 +14,24 @@ import (
 // launchWebAuthFlow only resolves a redirect to https://<extension-id>.chromiumapp.org.
 const chromiumappSuffix = ".chromiumapp.org"
 
+// allizomSuffix is the host suffix Firefox's identity redirect URLs carry:
+// https://<redirect-id>.extensions.allizom.org. The label is NOT the add-on's id —
+// it is Firefox's own sha1 of it, which for a pinned id is a stable string that can
+// be allowlisted like a Chrome extension id can ("firefox add-on" doc carries the
+// dev build's label).
+const allizomSuffix = ".extensions.allizom.org"
+
+// identityRedirectSuffixes names the one host suffix each supported browser's
+// identity API resolves a launchWebAuthFlow redirect onto. Neither is a suffix of
+// the other, so the first match is unambiguous.
+var identityRedirectSuffixes = []string{chromiumappSuffix, allizomSuffix}
+
 // validateExtensionRedirect reports whether redirectURI is a safe target for the
 // browser-extension connect flow to hand a minted token to. It accepts only an
-// https://<extension-id>.chromiumapp.org URL whose <extension-id> is a single
-// host label present in allowlist. An empty allowlist disables the flow entirely.
+// https://<id><suffix> URL whose <id> is a single host label present in allowlist,
+// where suffix is one of identityRedirectSuffixes (allowlist items are labels,
+// whatever each browser puts in that spot). An empty allowlist disables the flow
+// entirely.
 func validateExtensionRedirect(redirectURI string, allowlist []string) error {
 	if len(allowlist) == 0 {
 		return fmt.Errorf("extension connect is disabled (empty allowlist)")
@@ -33,15 +47,22 @@ func validateExtensionRedirect(redirectURI string, allowlist []string) error {
 		return fmt.Errorf("redirect_uri must not carry a port")
 	}
 	host := u.Hostname()
-	if !strings.HasSuffix(host, chromiumappSuffix) {
-		return fmt.Errorf("redirect_uri host must be *%s, got %q", chromiumappSuffix, host)
+	var suffix string
+	for _, s := range identityRedirectSuffixes {
+		if strings.HasSuffix(host, s) {
+			suffix = s
+			break
+		}
 	}
-	id := strings.TrimSuffix(host, chromiumappSuffix)
+	if suffix == "" {
+		return fmt.Errorf("redirect_uri host must end in %q or %q, got %q", chromiumappSuffix, allizomSuffix, host)
+	}
+	id := strings.TrimSuffix(host, suffix)
 	if id == "" || strings.Contains(id, ".") {
-		return fmt.Errorf("redirect_uri must be a single <id>%s label, got %q", chromiumappSuffix, host)
+		return fmt.Errorf("redirect_uri must be a single <id>%s label, got %q", suffix, host)
 	}
 	if !slices.Contains(allowlist, id) {
-		return fmt.Errorf("extension id %q is not allowlisted", id)
+		return fmt.Errorf("redirect origin label %q is not allowlisted", id)
 	}
 	return nil
 }
